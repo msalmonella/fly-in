@@ -1,0 +1,6 @@
+# Fly-in has no runtime dependencies: everything (graph, planner, display)
+# is written with the standard library only.
+# The packages below are development tools used by `make lint` and tests.
+flake8>=7.0
+mypy>=1.10
+pytest>=8.0
