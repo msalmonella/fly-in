@@ -1,0 +1,25 @@
+# --- python bytecode & caches ---
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- packaging ---
+build/
+dist/
+*.egg-info/
+
+# --- local environments ---
+.venv/
+venv/
+.env
+
+# --- editors / os ---
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
