@@ -4,6 +4,7 @@ from pathlib import Path
 
 from skyroute.airspace.kinds import ZoneKind
 from skyroute.airspace.link import Link
+from skyroute.airspace.network import Airspace
 from skyroute.airspace.zone import Zone, ZoneRole
 
 from .errors import ChartError
@@ -110,6 +111,42 @@ class ChartReader:
             if sep and prefix.strip() == LINK_PREFIX:
                 found.append(self._link_from(line_no, rest))
         return found
+
+    def airspace(self) -> Airspace:
+        """Build the whole zone network, in the order of the file.
+
+        Zones and links are added as they are met, so a connection can
+        only use zones defined on an earlier line.
+
+        Returns:
+            The network with every zone and link of the file.
+
+        Raises:
+            ChartError: On a malformed line, a duplicate zone or link,
+                a link to an unknown zone, or a missing / repeated
+                start or end zone.
+        """
+        lines = self.meaningful_lines()
+        space = Airspace()
+        for line_no, text in lines[1:]:
+            prefix, sep, rest = text.partition(":")
+            if not sep:
+                continue
+            role = ZONE_PREFIXES.get(prefix.strip())
+            try:
+                if role is not None:
+                    space.add_zone(self._zone_from(line_no, role, rest))
+                elif prefix.strip() == LINK_PREFIX:
+                    space.add_link(self._link_from(line_no, rest))
+            except ValueError as exc:
+                raise ChartError(line_no, str(exc)) from None
+        last_line = lines[-1][0] if lines else 1
+        try:
+            space.start
+            space.end
+        except ValueError as exc:
+            raise ChartError(last_line, str(exc)) from None
+        return space
 
     @staticmethod
     def _link_from(line_no: int, rest: str) -> Link:
