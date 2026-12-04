@@ -13,12 +13,15 @@ ENTRY   := fly_in.py
 MAP     ?= maps/easy/01_linear_path.txt
 # Extra options for fly_in.py, e.g. ARGS="--visual --check".
 ARGS    ?=
+# Maps shipped with the subject, replayed by `make check`.
+SUBJECT_MAPS := $(wildcard maps/easy/*.txt) $(wildcard maps/medium/*.txt) \
+                $(wildcard maps/hard/*.txt) $(wildcard maps/challenger/*.txt)
 
 MYPY_FLAGS := --warn-return-any --warn-unused-ignores \
               --ignore-missing-imports --disallow-untyped-defs \
               --check-untyped-defs
 
-.PHONY: install run debug clean lint lint-strict test
+.PHONY: install run debug check clean lint lint-strict test
 
 $(VENV_PY):
 	$(PYTHON) -m venv $(VENV)
@@ -32,6 +35,12 @@ run:
 
 debug:
 	$(PY) -m pdb $(ENTRY) $(ARGS) $(MAP)
+
+check:
+	@for map in $(SUBJECT_MAPS); do \
+		echo "== $$map"; \
+		$(PY) $(ENTRY) --check $$map > /dev/null || exit 1; \
+	done
 
 clean:
 	find . -path ./$(VENV) -prune -o -type d -name "__pycache__" \

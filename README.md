@@ -39,6 +39,7 @@ make run              # run the default map (maps/easy/01_linear_path.txt)
 make run MAP=maps/hard/02_capacity_hell.txt
 make run MAP=maps/medium/03_priority_puzzle.txt ARGS="--visual --check"
 make debug            # same as run (MAP and ARGS too), under pdb
+make check            # every subject map with --check, stops on the first fault
 make lint             # flake8 + mypy with the flags of the subject
 make lint-strict      # flake8 + mypy --strict
 make test             # pytest suite in tests/
