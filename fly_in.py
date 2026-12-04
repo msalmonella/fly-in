@@ -6,6 +6,7 @@ from pathlib import Path
 
 from skyroute.charts.errors import ChartError
 from skyroute.charts.reader import ChartReader
+from skyroute.planning.reach import ReachMap
 
 
 class CommandLine:
@@ -54,6 +55,11 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     except (OSError, UnicodeDecodeError) as exc:
         print(f"fly_in: error: cannot read {options.map_path}: {exc}",
+              file=sys.stderr)
+        return 1
+    if not ReachMap(space).end_reachable:
+        print(f"fly_in: error: no route from {space.start.name} to "
+              f"{space.end.name}: the map cannot be solved",
               file=sys.stderr)
         return 1
     print(f"map: {options.map_path}")
