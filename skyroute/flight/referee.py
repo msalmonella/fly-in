@@ -10,8 +10,9 @@ class Referee:
 
     The referee shares no code with the planner on purpose: it only
     reads the network and the hops, so a bug in the planner cannot
-    hide itself here. For now it checks how each drone moves on its
-    own; capacities are checked separately.
+    hide itself here. It first checks how each drone moves on its own,
+    then replays the whole fleet to count drones per zone and per
+    link at every turn.
     """
 
     def __init__(self, space: Airspace) -> None:
@@ -34,7 +35,58 @@ class Referee:
         faults: list[str] = []
         for route in routes:
             faults.extend(self._follow(route))
+        faults.extend(self._crowding(routes))
         return faults
+
+    def _crowding(self, routes: list[Route]) -> list[str]:
+        """Count drones per zone and per link at every turn.
+
+        A drone counts in a zone at the end of each turn it spends
+        there, waiting turns included; leaving during a turn frees the
+        place for that same turn. A drone counts on a link on the turn
+        it starts crossing it, not on the turn it lands in a
+        restricted zone.
+
+        Args:
+            routes: One route per drone.
+
+        Returns:
+            Messages for every over-crowded zone or link.
+        """
+        inside: dict[tuple[str, int], list[str]] = {}
+        crossing: dict[tuple[frozenset[str], int], list[str]] = {}
+        for route in routes:
+            where = self.space.start.name
+            last_turn = 0
+            landing = False
+            for hop in route.hops:
+                for turn in range(last_turn + 1, hop.turn):
+                    inside.setdefault((where, turn), []).append(route.name)
+                if not landing:
+                    crossing.setdefault((hop.link.key, hop.turn),
+                                        []).append(route.name)
+                landing = hop.in_transit
+                if not hop.in_transit:
+                    where = hop.zone
+                    inside.setdefault((where, hop.turn),
+                                      []).append(route.name)
+                last_turn = hop.turn
+        faults: list[tuple[int, str]] = []
+        for (name, turn), drones in inside.items():
+            zone = self.space.zone(name)
+            if not zone.can_hold(len(drones)):
+                faults.append((turn, f"turn {turn}: zone {name} holds "
+                                     f"{len(drones)} drones (max "
+                                     f"{zone.capacity}): "
+                                     f"{' '.join(drones)}"))
+        for (key, turn), drones in crossing.items():
+            link = self.space.link_between(*sorted(key))
+            if link is not None and len(drones) > link.capacity:
+                faults.append((turn, f"turn {turn}: link {link.label} "
+                                     f"carries {len(drones)} drones (max "
+                                     f"{link.capacity}): "
+                                     f"{' '.join(drones)}"))
+        return [message for _, message in sorted(faults)]
 
     def _follow(self, route: Route) -> list[str]:
         """Walk one drone's hops from the start zone.
