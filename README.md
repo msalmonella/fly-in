@@ -162,3 +162,54 @@ Planning the drones one by one is greedy: an early drone never gives way to
 a later one, so on some networks the total can be above the optimum (it is
 not on the subject maps). Because waiting at the start is always allowed, a
 plan is still always found when the end is reachable.
+
+## Visual representation
+
+Everything is drawn in the terminal with 24-bit ANSI colours
+(`display/palette.py`).
+
+**Coloured turn lines.** On a terminal every move keeps the subject format
+but the place is painted: a zone in the colour given by its `color=` tag, a
+link crossed towards a restricted zone in grey. The subject allows any single
+word as a colour, so names missing from the palette still get a stable
+colour computed from their letters, and `rainbow` paints each letter
+differently. The drone names stay plain so that the line is easy to scan.
+
+**The board (`--visual`).** After the starting state and after every turn
+line, a small panel shows where the fleet is:
+
+```text
+D1-fast_path D2-fast_junction D3-slow_path1 D5-start-slow_path1
+-- turn 2 . 0/5 delivered --
+    start                 1/inf D4
+  R slow_path1    #       1/1 D3
+  P fast_junction #-      1/2 D2
+  P fast_path     #       1/1 D1
+    goal                  0/inf
+    ~> start-slow_path1: D5
+```
+
+- the title gives the turn and how many drones are already delivered;
+- the letter before a zone is its type: `P` priority, `R` restricted,
+  `X` blocked, blank for normal;
+- the zone name is in its map colour, in bold when drones are inside;
+- the gauge shows the occupancy against `max_drones` (`#` taken, `-` free),
+  green while there is room and red when the zone is full; start and end
+  zones have no limit (`inf`);
+- `~>` lines list the drones still flying on a link towards a restricted
+  zone.
+
+Only the start, the end and the zones that hold drones are listed, so the
+panel stays short on big maps such as the challenger one.
+
+**Why it helps.** The turn lines only say who moved. The board shows what the
+planner had to deal with: which zones are full (red gauges are the
+bottlenecks), where drones wait instead of moving, which drones are halfway
+through a two-turn restricted flight, and how fast the fleet drains into the
+end zone. Comparing two maps side by side makes it clear why one needs more
+turns than the other.
+
+**When colours are off.** With `--no-color`, or when standard output is not
+a terminal (a pipe or a file), no escape code is written at all, so the
+output can be compared or graded as plain text. The board only uses ASCII
+characters, so it works on terminals that are not UTF-8.
