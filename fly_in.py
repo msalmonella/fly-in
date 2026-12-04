@@ -6,7 +6,10 @@ from pathlib import Path
 
 from skyroute.charts.errors import ChartError
 from skyroute.charts.reader import ChartReader
+from skyroute.display.board import Board
+from skyroute.display.palette import Palette
 from skyroute.flight.log import TurnLog
+from skyroute.flight.timeline import Timeline
 from skyroute.planning.fleet import FleetPlanner
 from skyroute.planning.reach import ReachMap
 
@@ -16,6 +19,9 @@ class CommandLine:
 
     Attributes:
         map_path: Path of the map file to load.
+        visual: Draw the board of the network after every turn.
+        color: Use ANSI colours (off for ``--no-color`` or when the
+            output is not a terminal).
     """
 
     def __init__(self, argv: list[str]) -> None:
@@ -30,8 +36,14 @@ class CommandLine:
                         "in as few turns as possible.",
         )
         parser.add_argument("map", type=Path, help="path to a map file")
+        parser.add_argument("--visual", action="store_true",
+                            help="draw the zones and drones after each turn")
+        parser.add_argument("--no-color", action="store_true",
+                            help="never use terminal colours")
         args = parser.parse_args(argv)
         self.map_path: Path = args.map
+        self.visual: bool = args.visual
+        self.color: bool = not args.no_color and sys.stdout.isatty()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -70,8 +82,14 @@ def main(argv: list[str] | None = None) -> int:
               file=sys.stderr)
         return 1
     log = TurnLog(routes)
-    for line in log.lines():
+    board = Board(space, Palette(options.color)) if options.visual else None
+    timeline = Timeline(routes, space.start.name, space.end.name)
+    if board is not None:
+        print("\n".join(board.render(timeline.at(0), fleet)))
+    for turn, line in enumerate(log.lines(), start=1):
         print(line)
+        if board is not None:
+            print("\n".join(board.render(timeline.at(turn), fleet)))
     print(f"{fleet} drones delivered in {log.turns} turns",
           file=sys.stderr)
     return 0
