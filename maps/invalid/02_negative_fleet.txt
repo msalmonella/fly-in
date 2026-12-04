@@ -1,0 +1,5 @@
+# expect: drone count must be positive
+nb_drones: -3
+start_hub: pad 0 0
+end_hub: dock 1 0
+connection: pad-dock

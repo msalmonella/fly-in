@@ -1,0 +1,6 @@
+# expect: unknown keyword 'tower'
+nb_drones: 1
+start_hub: pad 0 0
+tower: watch 1 1
+end_hub: dock 1 0
+connection: pad-dock

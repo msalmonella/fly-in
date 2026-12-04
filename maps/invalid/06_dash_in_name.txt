@@ -1,0 +1,5 @@
+# expect: zone name 'north-gate' cannot contain dashes
+nb_drones: 1
+start_hub: pad 0 0
+hub: north-gate 1 0
+end_hub: dock 2 0

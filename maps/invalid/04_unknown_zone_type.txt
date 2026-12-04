@@ -1,0 +1,7 @@
+# expect: unknown zone type 'stormy'
+nb_drones: 2
+start_hub: pad 0 0
+hub: cloud 1 0 [zone=stormy color=gray]
+end_hub: dock 2 0
+connection: pad-cloud
+connection: cloud-dock

@@ -1,0 +1,5 @@
+# expect: more than one start_hub is defined
+nb_drones: 1
+start_hub: pad 0 0
+start_hub: backup_pad 0 1
+end_hub: dock 1 0

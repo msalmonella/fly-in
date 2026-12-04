@@ -1,0 +1,7 @@
+# expect: max_drones of 'hangar' must be a positive integer
+nb_drones: 2
+start_hub: pad 0 0
+hub: hangar 1 0 [max_drones=0]
+end_hub: dock 2 0
+connection: pad-hangar
+connection: hangar-dock

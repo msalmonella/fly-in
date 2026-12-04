@@ -1,0 +1,5 @@
+# expect: no end_hub is defined
+nb_drones: 1
+start_hub: pad 0 0
+hub: relay 1 0
+connection: pad-relay

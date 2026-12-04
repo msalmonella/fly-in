@@ -1,0 +1,7 @@
+# expect: coordinates of 'tower' must be integers
+nb_drones: 2
+start_hub: pad 0 0
+hub: tower 1.5 0
+end_hub: dock 2 0
+connection: pad-tower
+connection: tower-dock

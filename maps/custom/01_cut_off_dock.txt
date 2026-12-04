@@ -1,0 +1,15 @@
+# Valid syntax, but the dock can never be reached:
+# the only zone next to it is blocked, and the island is not linked
+# to the pad at all. The program must report it, not hang or crash.
+nb_drones: 3
+
+start_hub: pad 0 0 [color=green]
+hub: runway 1 0 [color=blue max_drones=2]
+hub: wall 2 0 [zone=blocked color=gray]
+hub: island 2 2 [color=cyan]
+end_hub: dock 3 0 [color=red]
+
+connection: pad-runway
+connection: runway-wall
+connection: wall-dock
+connection: island-dock

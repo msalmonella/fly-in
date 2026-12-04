@@ -1,0 +1,6 @@
+# expect: link 'dock-pad' duplicates 'pad-dock'
+nb_drones: 1
+start_hub: pad 0 0
+end_hub: dock 1 0
+connection: pad-dock
+connection: dock-pad [max_link_capacity=2]

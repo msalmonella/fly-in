@@ -1,0 +1,4 @@
+# expect: first line must be 'nb_drones: <count>'
+start_hub: pad 0 0
+end_hub: dock 1 0
+connection: pad-dock
