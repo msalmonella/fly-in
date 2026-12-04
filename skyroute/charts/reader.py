@@ -122,21 +122,28 @@ class ChartReader:
             The network with every zone and link of the file.
 
         Raises:
-            ChartError: On a malformed line, a duplicate zone or link,
-                a link to an unknown zone, or a missing / repeated
-                start or end zone.
+            ChartError: On a malformed or unknown line, a duplicate
+                zone or link, a link to an unknown zone, or a missing /
+                repeated start or end zone.
         """
         lines = self.meaningful_lines()
         space = Airspace()
         for line_no, text in lines[1:]:
             prefix, sep, rest = text.partition(":")
+            keyword = prefix.strip()
             if not sep:
-                continue
-            role = ZONE_PREFIXES.get(prefix.strip())
+                raise ChartError(line_no, "line must start with "
+                                          "'<keyword>:'")
+            if keyword == "nb_drones":
+                raise ChartError(line_no, "nb_drones can only be given "
+                                          "on the first line")
+            role = ZONE_PREFIXES.get(keyword)
+            if role is None and keyword != LINK_PREFIX:
+                raise ChartError(line_no, f"unknown keyword '{keyword}'")
             try:
                 if role is not None:
                     space.add_zone(self._zone_from(line_no, role, rest))
-                elif prefix.strip() == LINK_PREFIX:
+                else:
                     space.add_link(self._link_from(line_no, rest))
             except ValueError as exc:
                 raise ChartError(line_no, str(exc)) from None
