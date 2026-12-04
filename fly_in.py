@@ -4,6 +4,9 @@ import argparse
 import sys
 from pathlib import Path
 
+from skyroute.charts.errors import ChartError
+from skyroute.charts.reader import ChartReader
+
 
 class CommandLine:
     """Parse and hold the options given on the command line.
@@ -42,7 +45,20 @@ def main(argv: list[str] | None = None) -> int:
         print(f"fly_in: error: map file not found: {options.map_path}",
               file=sys.stderr)
         return 1
+    reader = ChartReader(options.map_path)
+    try:
+        fleet = reader.fleet_size()
+        space = reader.airspace()
+    except ChartError as exc:
+        print(f"fly_in: error: {exc}", file=sys.stderr)
+        return 1
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"fly_in: error: cannot read {options.map_path}: {exc}",
+              file=sys.stderr)
+        return 1
     print(f"map: {options.map_path}")
+    print(f"{fleet} drones, {len(space)} zones, {len(space.links)} links, "
+          f"{space.start.name} -> {space.end.name}")
     return 0
 
 
