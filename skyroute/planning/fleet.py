@@ -28,7 +28,7 @@ class FleetPlanner:
         self.goal = TurnsToGoal(space)
 
     def horizon(self) -> int:
-        """Last turn any route may use.
+        """First guess of the last turn any route may use.
 
         Each drone after the first should not need more than a couple
         of extra turns, so the bound grows with the fleet size.
@@ -36,15 +36,42 @@ class FleetPlanner:
         first = self.goal.turns(self.space.start.name) or 0
         return first + 2 * self.fleet
 
+    def safe_horizon(self) -> int:
+        """A horizon that can never be too short.
+
+        Flying the drones strictly one after the other, each on the
+        empty network, always works; it needs ``fleet`` times the turns
+        of a single flight.
+        """
+        first = self.goal.turns(self.space.start.name) or 0
+        return max(self.horizon(), first * self.fleet)
+
     def plan(self) -> list[Route] | None:
-        """Plan every drone.
+        """Plan every drone, widening the horizon while it is too short.
 
         Returns:
-            One route per drone, in drone order, or ``None`` when a
-            drone found no route inside the horizon.
+            One route per drone, in drone order, or ``None`` when even
+            the safe horizon is not enough (the end is unreachable).
+        """
+        horizon = self.horizon()
+        while True:
+            routes = self._plan_within(horizon)
+            if routes is not None or horizon >= self.safe_horizon():
+                return routes
+            horizon = min(horizon * 2, self.safe_horizon())
+
+    def _plan_within(self, horizon: int) -> list[Route] | None:
+        """Plan every drone with a fixed horizon.
+
+        Args:
+            horizon: Last turn any route may use.
+
+        Returns:
+            One route per drone, or ``None`` when one drone found no
+            route inside the horizon.
         """
         ledger = Ledger()
-        search = FlightSearch(self.space, ledger, self.goal, self.horizon())
+        search = FlightSearch(self.space, ledger, self.goal, horizon)
         routes: list[Route] = []
         for drone in range(1, self.fleet + 1):
             route = search.find(drone)
