@@ -6,6 +6,8 @@ from pathlib import Path
 
 from skyroute.charts.errors import ChartError
 from skyroute.charts.reader import ChartReader
+from skyroute.flight.log import TurnLog
+from skyroute.planning.fleet import FleetPlanner
 from skyroute.planning.reach import ReachMap
 
 
@@ -62,9 +64,16 @@ def main(argv: list[str] | None = None) -> int:
               f"{space.end.name}: the map cannot be solved",
               file=sys.stderr)
         return 1
-    print(f"map: {options.map_path}")
-    print(f"{fleet} drones, {len(space)} zones, {len(space.links)} links, "
-          f"{space.start.name} -> {space.end.name}")
+    routes = FleetPlanner(space, fleet).plan()
+    if routes is None:
+        print("fly_in: error: no plan found for the whole fleet",
+              file=sys.stderr)
+        return 1
+    log = TurnLog(routes)
+    for line in log.lines():
+        print(line)
+    print(f"{fleet} drones delivered in {log.turns} turns",
+          file=sys.stderr)
     return 0
 
 
