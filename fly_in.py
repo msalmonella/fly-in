@@ -9,6 +9,7 @@ from skyroute.charts.reader import ChartReader
 from skyroute.display.board import Board
 from skyroute.display.palette import Palette
 from skyroute.flight.log import TurnLog
+from skyroute.flight.referee import Referee
 from skyroute.flight.timeline import Timeline
 from skyroute.planning.fleet import FleetPlanner
 from skyroute.planning.reach import ReachMap
@@ -22,6 +23,7 @@ class CommandLine:
         visual: Draw the board of the network after every turn.
         color: Use ANSI colours (off for ``--no-color`` or when the
             output is not a terminal).
+        check: Let the referee replay the plan and report broken rules.
     """
 
     def __init__(self, argv: list[str]) -> None:
@@ -40,10 +42,13 @@ class CommandLine:
                             help="draw the zones and drones after each turn")
         parser.add_argument("--no-color", action="store_true",
                             help="never use terminal colours")
+        parser.add_argument("--check", action="store_true",
+                            help="replay the plan with the rule referee")
         args = parser.parse_args(argv)
         self.map_path: Path = args.map
         self.visual: bool = args.visual
         self.color: bool = not args.no_color and sys.stdout.isatty()
+        self.check: bool = args.check
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -53,7 +58,8 @@ def main(argv: list[str] | None = None) -> int:
         argv: Arguments to use instead of ``sys.argv[1:]``.
 
     Returns:
-        0 on success, 1 on any user facing error.
+        0 on success, 1 on any user facing error or, with ``--check``,
+        when the referee finds a broken rule.
     """
     options = CommandLine(sys.argv[1:] if argv is None else argv)
     if not options.map_path.is_file():
@@ -92,6 +98,13 @@ def main(argv: list[str] | None = None) -> int:
             print("\n".join(board.render(timeline.at(turn), fleet)))
     print(f"{fleet} drones delivered in {log.turns} turns",
           file=sys.stderr)
+    if options.check:
+        faults = Referee(space).review(routes)
+        for fault in faults:
+            print(f"referee: {fault}", file=sys.stderr)
+        print(f"referee: {len(faults)} faults", file=sys.stderr)
+        if faults:
+            return 1
     return 0
 
 
