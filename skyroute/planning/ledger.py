@@ -4,6 +4,7 @@ from collections import Counter
 
 from skyroute.airspace.link import Link
 from skyroute.airspace.zone import Zone
+from skyroute.flight.route import Route
 
 
 class Ledger:
@@ -79,3 +80,27 @@ class Ledger:
             turn: Turn number.
         """
         self._links[(link.key, turn)] += 1
+
+    def book_route(self, route: Route, origin: str) -> None:
+        """Book every zone and link a planned drone will hold.
+
+        Waiting turns book the zone the drone waits in. The arrival
+        turn of a restricted move books the zone but not the link.
+
+        Args:
+            route: The planned flight.
+            origin: Name of the zone the drone starts from.
+        """
+        where = origin
+        last_turn = 0
+        landing = False
+        for hop in route.hops:
+            for waiting in range(last_turn + 1, hop.turn):
+                self.book_zone(where, waiting)
+            if not landing:
+                self.book_link(hop.link, hop.turn)
+            landing = hop.in_transit
+            if not hop.in_transit:
+                where = hop.zone
+                self.book_zone(where, hop.turn)
+            last_turn = hop.turn
