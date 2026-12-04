@@ -3,20 +3,23 @@
 from pathlib import Path
 
 from skyroute.airspace.kinds import ZoneKind
+from skyroute.airspace.link import Link
 from skyroute.airspace.zone import Zone, ZoneRole
 
 from .errors import ChartError
 
 ZONE_PREFIXES = {role.value: role for role in ZoneRole}
 ZONE_TAGS = frozenset({"zone", "color", "max_drones"})
+LINK_PREFIX = "connection"
+LINK_TAGS = frozenset({"max_link_capacity"})
 
 
 class ChartReader:
     """Read a map file line by line.
 
     Blank lines and comments (everything after a ``#``) are dropped.
-    For now the drone count and the zone lines (with their ``[...]``
-    metadata) are understood.
+    For now the drone count, the zone lines and the connection lines
+    (with their ``[...]`` metadata) are understood, each on its own.
     """
 
     def __init__(self, path: Path) -> None:
@@ -89,6 +92,66 @@ class ChartReader:
             if sep and role is not None:
                 found.append(self._zone_from(line_no, role, rest))
         return found
+
+    def links(self) -> list[Link]:
+        """Build a link for every ``connection`` line.
+
+        The zones named by a link are not checked here.
+
+        Returns:
+            The links in the order they appear in the file.
+
+        Raises:
+            ChartError: If a connection line is malformed.
+        """
+        found: list[Link] = []
+        for line_no, text in self.meaningful_lines()[1:]:
+            prefix, sep, rest = text.partition(":")
+            if sep and prefix.strip() == LINK_PREFIX:
+                found.append(self._link_from(line_no, rest))
+        return found
+
+    @staticmethod
+    def _link_from(line_no: int, rest: str) -> Link:
+        """Turn the part after ``connection:`` into a link.
+
+        Args:
+            line_no: Line number, used in error messages.
+            rest: Text after the colon, e.g. ``"a-b [max_link_capacity=2]"``.
+
+        Returns:
+            The new link.
+
+        Raises:
+            ChartError: If the ends are not ``<zone1>-<zone2>``, the
+                metadata is wrong or the link refuses its values.
+        """
+        body, bracket, tail = rest.partition("[")
+        fields = body.split()
+        if len(fields) != 1 or fields[0].count("-") != 1:
+            raise ChartError(line_no, "connection line must be "
+                                      "'<zone1>-<zone2> [metadata]'")
+        first, second = fields[0].split("-")
+        if not first or not second:
+            raise ChartError(line_no, f"connection '{fields[0]}' misses "
+                                      "a zone name")
+        tags = ChartReader._tags_from(line_no, tail) if bracket else {}
+        unknown = sorted(set(tags) - LINK_TAGS)
+        if unknown:
+            raise ChartError(line_no,
+                             f"unknown connection tag '{unknown[0]}'")
+        capacity = 1
+        if "max_link_capacity" in tags:
+            try:
+                capacity = int(tags["max_link_capacity"])
+            except ValueError:
+                raise ChartError(
+                    line_no, "max_link_capacity must be a positive integer"
+                ) from None
+        try:
+            return Link(first, second, capacity)
+        except ValueError as exc:
+            raise ChartError(line_no, str(exc)) from None
 
     @staticmethod
     def _zone_from(line_no: int, role: ZoneRole, rest: str) -> Zone:
