@@ -57,6 +57,18 @@ def test_cut_off_map_parses_but_has_no_route() -> None:
     assert not ReachMap(space).end_reachable
 
 
+def test_bom_and_windows_line_endings(tmp_path: Path) -> None:
+    path = tmp_path / "windows.txt"
+    text = ("nb_drones: 2\r\nstart_hub: s 0 0 [color=green]\r\n"
+            "end_hub: e 1 0\r\nconnection: s-e\r\n")
+    path.write_bytes(b"\xef\xbb\xbf" + text.encode("utf-8"))
+    reader = ChartReader(path)
+    assert reader.fleet_size() == 2
+    space = reader.airspace()
+    assert space.start.color == "green"
+    assert space.link_between("s", "e") is not None
+
+
 def test_error_reports_the_real_line_number(tmp_path: Path) -> None:
     reader = chart(tmp_path, "# header\n\nnb_drones: 2\n\n"
                              "start_hub: s 0 0\nhub: bad x 0\n")

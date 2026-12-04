@@ -35,13 +35,17 @@ class ChartReader:
     def meaningful_lines(self) -> list[tuple[int, str]]:
         """Return the non empty lines of the file with their number.
 
+        The file is read as UTF-8; a byte order mark at its start (added
+        by some Windows editors) is dropped, and Windows line endings
+        are stripped with the rest of the whitespace.
+
         Returns:
             ``(line_no, text)`` pairs, ``line_no`` starting at 1 and
             ``text`` stripped of comments and surrounding whitespace.
         """
         if self._lines is None:
             kept: list[tuple[int, str]] = []
-            with self.path.open(encoding="utf-8") as handle:
+            with self.path.open(encoding="utf-8-sig") as handle:
                 for line_no, raw in enumerate(handle, start=1):
                     text = raw.split("#", 1)[0].strip()
                     if text:
