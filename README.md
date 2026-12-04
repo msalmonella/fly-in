@@ -68,3 +68,97 @@ Extra maps live next to the subject ones:
   first line;
 - `maps/custom/` – valid maps used to test edge cases (e.g. an unreachable
   end zone).
+
+## Algorithm
+
+### Idea: space-time reservations
+
+Instead of finding paths first and fixing collisions afterwards, every drone
+is planned directly in *space and time*. The drones are taken one after the
+other: D1 gets the earliest arrival on an empty network, D2 the earliest
+arrival that does not break anything D1 booked, and so on. A booked plan is
+never changed, so there are no conflicts to repair and no deadlocks: a drone
+that cannot move simply waits, and waiting is part of its plan.
+
+### Steps
+
+1. **Reachability** (`planning/reach.py`) – a breadth first walk from the
+   start zone that never enters blocked zones. If the end zone is not
+   reached the map is reported as unsolvable before any planning.
+2. **Turns to goal** (`planning/distance.py`) – a Dijkstra walk that starts
+   from the end zone and goes backwards. The cost of a move is paid on the
+   zone it enters (2 turns for `restricted`, 1 otherwise), so every zone
+   gets the fewest turns it needs to reach the end on an empty network. Each
+   zone also keeps how many `priority` zones that best path enters, used to
+   break ties.
+3. **Ledger** (`planning/ledger.py`) – the shared reservation table. It
+   counts, per turn, the drones inside each zone at the end of the turn and
+   the drones starting to cross each link. Leaving a zone frees it in the same
+   turn (a single-file column advances one step per turn), and the landing
+   turn of a restricted move does not use the link, exactly like the D1/D2
+   example of the subject.
+4. **Search** (`planning/search.py`) – an A* search over `(zone, turn)`
+   states. From a state a drone may wait one turn, fly to a neighbour, or start
+   a two-turn flight to a restricted zone (it must be sure to find room on
+   landing, it can never hover on the link). The cost of a state is its turn,
+   the estimate is the turns-to-goal table, and between equal estimates the
+   path through more priority zones is tried first. The first time the end
+   zone is popped is the earliest possible arrival for that drone.
+5. **Fleet** (`planning/fleet.py`) – runs the search for D1, D2, … and books
+   each route in the ledger. The search is bounded by a *horizon* (last turn
+   a route may use), first guessed as `turns_to_goal + 2 × fleet`. If a drone
+   finds nothing the horizon is doubled; it never needs to exceed
+   `turns_to_goal × fleet`, the time of flying the drones strictly one after
+   the other, so a reachable map always gets a plan.
+
+The plan is then checked by an independent **referee**
+(`flight/referee.py`, `--check`) that shares no code with the planner: it
+replays every hop and recounts every zone and link.
+
+### Results
+
+| map                         | drones | turns | optimum |
+|-----------------------------|-------:|------:|--------:|
+| easy/01_linear_path         |      2 |     4 |       4 |
+| easy/02_simple_fork         |      4 |     4 |       4 |
+| easy/03_basic_capacity      |      4 |     4 |       4 |
+| medium/01_dead_end_trap     |      5 |     8 |       8 |
+| medium/02_circular_loop     |      6 |    10 |      10 |
+| medium/03_priority_puzzle   |      5 |     6 |       6 |
+| hard/01_maze_nightmare      |      8 |    13 |      13 |
+| hard/02_capacity_hell       |     12 |    16 |      16 |
+| hard/03_ultimate_challenge  |     15 |    26 |      26 |
+| challenger/01_the_impossible_dream | 25 | 43 |      43 |
+
+Every map reaches its optimum and passes the referee. Planning one of these
+maps takes a few milliseconds.
+
+### Complexity, memory and caching
+
+With `Z` zones, `L` links, `N` drones and a horizon of `H` turns:
+
+- the turns-to-goal table costs `O((Z + L) log Z)` and is computed **once**
+  and reused by every search (it does not depend on the other drones);
+- one search visits at most `Z × H` states, each with at most `degree + 1`
+  successors, so it is `O((Z + L) × H × log(Z × H))` in the worst case and
+  much less in practice thanks to the A* estimate;
+- paths are **not** cached: each drone is searched again, because the free
+  room changes after every booking;
+- memory is the ledger (`O(N × H)` bookings at most) plus one search at a
+  time (`O(Z × H)`).
+
+Since `H` grows with `N`, the whole plan is roughly quadratic in the number
+of drones. Measured on `hard/03_ultimate_challenge` with more drones:
+
+| drones | turns | planning time |
+|-------:|------:|--------------:|
+|    100 |   111 |       ~0.1 s  |
+|    500 |   511 |       ~1.8 s  |
+|   1000 |  1011 |       ~8.1 s  |
+
+### Limits
+
+Planning the drones one by one is greedy: an early drone never gives way to
+a later one, so on some networks the total can be above the optimum (it is
+not on the subject maps). Because waiting at the start is always allowed, a
+plan is still always found when the end is reachable.
