@@ -1,0 +1,171 @@
+"""Turn output, timeline replay, referee movement rules and the CLI."""
+
+from pathlib import Path
+
+import pytest
+
+import fly_in
+from skyroute.airspace.link import Link
+from skyroute.airspace.network import Airspace
+from skyroute.charts.reader import ChartReader
+from skyroute.flight.log import TurnLog
+from skyroute.flight.referee import Referee
+from skyroute.flight.route import Hop, Route
+from skyroute.flight.timeline import Timeline
+from skyroute.planning.fleet import FleetPlanner
+
+MAPS = Path(__file__).resolve().parent.parent / "maps"
+PUZZLE = MAPS / "medium" / "03_priority_puzzle.txt"
+
+PUZZLE_LINES = [
+    "D1-fast_junction D3-start-slow_path1",
+    "D1-fast_path D2-fast_junction D3-slow_path1 D5-start-slow_path1",
+    "D1-merge_point D2-fast_path D3-slow_path2 D4-fast_junction "
+    "D5-slow_path1",
+    "D1-goal D2-merge_point D3-merge_point D4-fast_path D5-slow_path2",
+    "D2-goal D3-goal D4-merge_point D5-merge_point",
+    "D4-goal D5-goal",
+]
+
+MINI = """nb_drones: 1
+start_hub: s 0 0
+hub: a 1 0
+hub: r 2 0 [zone=restricted]
+hub: w 1 1 [zone=blocked]
+end_hub: e 3 0
+connection: s-a
+connection: a-r
+connection: r-e
+connection: s-w
+connection: w-e
+"""
+
+
+def planned(path: Path) -> tuple[Airspace, list[Route]]:
+    """Read a map and plan its fleet."""
+    reader = ChartReader(path)
+    space = reader.airspace()
+    routes = FleetPlanner(space, reader.fleet_size()).plan()
+    assert routes is not None
+    return space, routes
+
+
+@pytest.fixture
+def mini(tmp_path: Path) -> Airspace:
+    """A small network with a slow zone and a wall."""
+    chart = tmp_path / "mini.txt"
+    chart.write_text(MINI)
+    return ChartReader(chart).airspace()
+
+
+def lane(space: Airspace, first: str, second: str) -> Link:
+    """Return an existing link of a network."""
+    found = space.link_between(first, second)
+    assert found is not None
+    return found
+
+
+def test_puzzle_turn_lines() -> None:
+    _, routes = planned(PUZZLE)
+    assert TurnLog(routes).lines() == PUZZLE_LINES
+
+
+def test_idle_drones_are_left_out() -> None:
+    hop = Hop(2, Link("s", "a"), "a")
+    log = TurnLog([Route(2, [hop]), Route(1, [Hop(1, Link("s", "a"), "a")])])
+    assert log.lines() == ["D1-a", "D2-a"]
+
+
+def test_tint_is_applied_to_places() -> None:
+    log = TurnLog([Route(1, [Hop(1, Link("s", "a"), "a")])],
+                  tint=lambda hop: hop.place.upper())
+    assert log.lines() == ["D1-A"]
+
+
+@pytest.mark.parametrize("path", sorted(
+    path for folder in ("easy", "medium", "hard")
+    for path in (MAPS / folder).glob("*.txt")
+), ids=lambda path: path.stem)
+def test_timeline_keeps_every_drone(path: Path) -> None:
+    space, routes = planned(path)
+    line = Timeline(routes, space.start.name, space.end.name)
+    for turn in range(line.turns + 1):
+        shot = line.at(turn)
+        seen = (sum(len(names) for names in shot.zones.values())
+                + sum(len(names) for names in shot.transit.values())
+                + len(shot.delivered))
+        assert seen == len(routes)
+    assert len(line.at(line.turns).delivered) == len(routes)
+
+
+def test_timeline_shows_drones_in_transit() -> None:
+    space, routes = planned(PUZZLE)
+    shot = Timeline(routes, space.start.name, space.end.name).at(1)
+    assert shot.transit == {"start-slow_path1": ["D3"]}
+
+
+def good_hops(space: Airspace) -> list[Hop]:
+    """A legal flight s -> a -> r (two turns) -> e."""
+    return [Hop(1, lane(space, "s", "a"), "a"),
+            Hop(2, lane(space, "a", "r"), "r", in_transit=True),
+            Hop(3, lane(space, "a", "r"), "r"),
+            Hop(4, lane(space, "r", "e"), "e")]
+
+
+def test_referee_accepts_a_legal_flight(mini: Airspace) -> None:
+    assert Referee(mini).review([Route(1, good_hops(mini))]) == []
+
+
+@pytest.mark.parametrize("broken, message", [
+    ("jump", "jumps from a to e without a connection"),
+    ("blocked", "enters blocked zone w"),
+    ("too_fast", "reaches r in the wrong number of turns"),
+    ("hover", "stays on a-r instead of landing"),
+    ("never_lands", "never lands from a-r"),
+    ("stuck", "is never delivered (stops in a)"),
+    ("twice", "moves twice in a turn or back in time"),
+    ("after_end", "moves after being delivered"),
+    ("fake_link", "jumps from s to e without a connection"),
+])
+def test_referee_catches(mini: Airspace, broken: str, message: str) -> None:
+    sa, ar, re_ = (lane(mini, "s", "a"), lane(mini, "a", "r"),
+                   lane(mini, "r", "e"))
+    flights = {
+        "jump": [Hop(1, sa, "a"), Hop(2, re_, "e")],
+        "blocked": [Hop(1, lane(mini, "s", "w"), "w"),
+                    Hop(2, lane(mini, "w", "e"), "e")],
+        "too_fast": [Hop(1, sa, "a"), Hop(2, ar, "r"), Hop(3, re_, "e")],
+        "hover": [Hop(1, sa, "a"), Hop(2, ar, "r", in_transit=True),
+                  Hop(4, ar, "r"), Hop(5, re_, "e")],
+        "never_lands": [Hop(1, sa, "a"), Hop(2, ar, "r", in_transit=True)],
+        "stuck": [Hop(1, sa, "a")],
+        "twice": [Hop(1, sa, "a"), Hop(1, ar, "r", in_transit=True),
+                  Hop(2, ar, "r"), Hop(3, re_, "e")],
+        "after_end": good_hops(mini) + [Hop(5, re_, "r", in_transit=True)],
+        "fake_link": [Hop(1, Link("s", "e"), "e")],
+    }
+    faults = Referee(mini).review([Route(1, flights[broken])])
+    assert any(message in fault for fault in faults)
+
+
+def test_cli_reports_unsolvable_map(capsys: pytest.CaptureFixture[str]
+                                    ) -> None:
+    code = fly_in.main([str(MAPS / "custom" / "01_cut_off_dock.txt")])
+    assert code == 1
+    assert "no route from pad to dock" in capsys.readouterr().err
+
+
+def test_cli_reports_parse_error(capsys: pytest.CaptureFixture[str]
+                                 ) -> None:
+    code = fly_in.main([str(MAPS / "invalid" / "07_duplicate_zone.txt")])
+    assert code == 1
+    assert "line 5: zone 'relay' is defined twice" in capsys.readouterr().err
+
+
+def test_cli_check_keeps_stdout(capsys: pytest.CaptureFixture[str]) -> None:
+    assert fly_in.main([str(PUZZLE)]) == 0
+    plain = capsys.readouterr().out
+    assert fly_in.main(["--check", str(PUZZLE)]) == 0
+    checked = capsys.readouterr()
+    assert checked.out == plain == "\n".join(PUZZLE_LINES) + "\n"
+    assert "referee: 0 faults" in checked.err
