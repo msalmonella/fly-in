@@ -19,8 +19,8 @@ class ChartReader:
     """Read a map file line by line.
 
     Blank lines and comments (everything after a ``#``) are dropped.
-    For now the drone count, the zone lines and the connection lines
-    (with their ``[...]`` metadata) are understood, each on its own.
+    The file is opened only once: the kept lines are remembered for
+    the following calls.
     """
 
     def __init__(self, path: Path) -> None:
@@ -30,6 +30,7 @@ class ChartReader:
             path: Location of the map file.
         """
         self.path = path
+        self._lines: list[tuple[int, str]] | None = None
 
     def meaningful_lines(self) -> list[tuple[int, str]]:
         """Return the non empty lines of the file with their number.
@@ -38,13 +39,15 @@ class ChartReader:
             ``(line_no, text)`` pairs, ``line_no`` starting at 1 and
             ``text`` stripped of comments and surrounding whitespace.
         """
-        kept: list[tuple[int, str]] = []
-        with self.path.open(encoding="utf-8") as handle:
-            for line_no, raw in enumerate(handle, start=1):
-                text = raw.split("#", 1)[0].strip()
-                if text:
-                    kept.append((line_no, text))
-        return kept
+        if self._lines is None:
+            kept: list[tuple[int, str]] = []
+            with self.path.open(encoding="utf-8") as handle:
+                for line_no, raw in enumerate(handle, start=1):
+                    text = raw.split("#", 1)[0].strip()
+                    if text:
+                        kept.append((line_no, text))
+            self._lines = kept
+        return list(self._lines)
 
     def fleet_size(self) -> int:
         """Read the number of drones from the first meaningful line.
@@ -74,43 +77,6 @@ class ChartReader:
         if count < 1:
             raise ChartError(line_no, "drone count must be positive")
         return count
-
-    def zones(self) -> list[Zone]:
-        """Build a zone for every ``start_hub``, ``hub`` or ``end_hub``.
-
-        Lines with any other prefix are skipped for now.
-
-        Returns:
-            The zones in the order they appear in the file.
-
-        Raises:
-            ChartError: If a zone line is malformed.
-        """
-        found: list[Zone] = []
-        for line_no, text in self.meaningful_lines()[1:]:
-            prefix, sep, rest = text.partition(":")
-            role = ZONE_PREFIXES.get(prefix.strip())
-            if sep and role is not None:
-                found.append(self._zone_from(line_no, role, rest))
-        return found
-
-    def links(self) -> list[Link]:
-        """Build a link for every ``connection`` line.
-
-        The zones named by a link are not checked here.
-
-        Returns:
-            The links in the order they appear in the file.
-
-        Raises:
-            ChartError: If a connection line is malformed.
-        """
-        found: list[Link] = []
-        for line_no, text in self.meaningful_lines()[1:]:
-            prefix, sep, rest = text.partition(":")
-            if sep and prefix.strip() == LINK_PREFIX:
-                found.append(self._link_from(line_no, rest))
-        return found
 
     def airspace(self) -> Airspace:
         """Build the whole zone network, in the order of the file.
