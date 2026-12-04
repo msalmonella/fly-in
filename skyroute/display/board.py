@@ -4,6 +4,7 @@ from skyroute.airspace.kinds import ZoneKind
 from skyroute.airspace.network import Airspace
 from skyroute.airspace.zone import Zone
 from skyroute.display.palette import Palette
+from skyroute.flight.route import Hop
 from skyroute.flight.timeline import Snapshot
 
 KIND_TAGS = {
@@ -34,6 +35,19 @@ class Board:
         self.space = space
         self.palette = palette
         self.width = max(len(zone.name) for zone in space.zones)
+
+    def tint(self, hop: Hop) -> str:
+        """Write the place of a move in colour, for the turn lines.
+
+        A zone gets its own map colour; a link crossed towards a
+        restricted zone is grey.
+
+        Args:
+            hop: The move to write.
+        """
+        if hop.in_transit:
+            return self.palette.paint(hop.place, "gray")
+        return self.palette.paint(hop.place, self.space.zone(hop.zone).color)
 
     def render(self, shot: Snapshot, fleet: int) -> list[str]:
         """Draw one snapshot.

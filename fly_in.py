@@ -81,14 +81,14 @@ def main(argv: list[str] | None = None) -> int:
         print("fly_in: error: no plan found for the whole fleet",
               file=sys.stderr)
         return 1
-    log = TurnLog(routes)
-    board = Board(space, Palette(options.color)) if options.visual else None
+    board = Board(space, Palette(options.color))
+    log = TurnLog(routes, board.tint)
     timeline = Timeline(routes, space.start.name, space.end.name)
-    if board is not None:
+    if options.visual:
         print("\n".join(board.render(timeline.at(0), fleet)))
     for turn, line in enumerate(log.lines(), start=1):
         print(line)
-        if board is not None:
+        if options.visual:
             print("\n".join(board.render(timeline.at(turn), fleet)))
     print(f"{fleet} drones delivered in {log.turns} turns",
           file=sys.stderr)

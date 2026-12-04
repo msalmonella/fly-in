@@ -1,6 +1,10 @@
 """Turn planned routes into the turn by turn output of the subject."""
 
-from skyroute.flight.route import Route
+from collections.abc import Callable
+
+from skyroute.flight.route import Hop, Route
+
+Tint = Callable[[Hop], str]
 
 
 class TurnLog:
@@ -11,13 +15,16 @@ class TurnLog:
     not move during a turn are left out of its line.
     """
 
-    def __init__(self, routes: list[Route]) -> None:
+    def __init__(self, routes: list[Route], tint: Tint | None = None) -> None:
         """Remember the routes to print.
 
         Args:
             routes: One route per drone.
+            tint: Optional function writing the place of a hop, used to
+                colour it; the plain place name when omitted.
         """
         self.routes = sorted(routes, key=lambda route: route.drone)
+        self.tint = tint
 
     @property
     def turns(self) -> int:
@@ -34,7 +41,8 @@ class TurnLog:
         for route in self.routes:
             hop = route.hop_at(turn)
             if hop is not None:
-                moves.append(f"{route.name}-{hop.place}")
+                place = hop.place if self.tint is None else self.tint(hop)
+                moves.append(f"{route.name}-{place}")
         return moves
 
     def lines(self) -> list[str]:
