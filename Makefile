@@ -11,6 +11,8 @@ PY      := $(if $(wildcard $(VENV_PY)),$(VENV_PY),$(PYTHON))
 
 ENTRY   := fly_in.py
 MAP     ?= maps/easy/01_linear_path.txt
+# Extra options for fly_in.py, e.g. ARGS="--visual --check".
+ARGS    ?=
 
 MYPY_FLAGS := --warn-return-any --warn-unused-ignores \
               --ignore-missing-imports --disallow-untyped-defs \
@@ -26,10 +28,10 @@ install: $(VENV_PY)
 	$(VENV_PY) -m pip install -r requirements.txt
 
 run:
-	$(PY) $(ENTRY) $(MAP)
+	$(PY) $(ENTRY) $(ARGS) $(MAP)
 
 debug:
-	$(PY) -m pdb $(ENTRY) $(MAP)
+	$(PY) -m pdb $(ENTRY) $(ARGS) $(MAP)
 
 clean:
 	find . -path ./$(VENV) -prune -o -type d -name "__pycache__" \
