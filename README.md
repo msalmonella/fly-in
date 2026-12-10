@@ -273,3 +273,30 @@ turns than the other.
 a terminal (a pipe or a file), no escape code is written at all, so the
 output can be compared or graded as plain text. The board only uses ASCII
 characters, so it works on terminals that are not UTF-8.
+
+## Resources
+
+Graph search:
+
+- E. W. Dijkstra, *A note on two problems in connexion with graphs*,
+  Numerische Mathematik 1 (1959) – the shortest path walk behind the
+  turns-to-goal table.
+- P. E. Hart, N. J. Nilsson, B. Raphael, *A Formal Basis for the Heuristic
+  Determination of Minimum Cost Paths*, IEEE Transactions on Systems Science
+  and Cybernetics 4(2) (1968) – the A* search and why an estimate that never
+  overshoots gives the earliest arrival.
+- D. Silver, *Cooperative Pathfinding*, AIIDE 2005 – planning agents one
+  after the other in space and time with a shared reservation table, the
+  idea behind the ledger.
+- Red Blob Games, *Introduction to the A\* Algorithm* –
+  <https://www.redblobgames.com/pathfinding/a-star/introduction.html>
+
+Python and the terminal:
+
+- `heapq` – <https://docs.python.org/3/library/heapq.html>
+- `dataclasses` – <https://docs.python.org/3/library/dataclasses.html>
+- `argparse` – <https://docs.python.org/3/library/argparse.html>
+- `collections.Counter` – <https://docs.python.org/3/library/collections.html>
+- mypy documentation – <https://mypy.readthedocs.io/>
+- ANSI escape codes (24-bit colour) –
+  <https://en.wikipedia.org/wiki/ANSI_escape_code>
