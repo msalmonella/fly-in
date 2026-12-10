@@ -51,62 +51,70 @@ class CommandLine:
         self.check: bool = args.check
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Run the program and return its exit status.
+class FlyIn:
+    """The whole program: load a map, plan the fleet, print the turns."""
 
-    Args:
-        argv: Arguments to use instead of ``sys.argv[1:]``.
+    def __init__(self, argv: list[str]) -> None:
+        """Read the command line.
 
-    Returns:
-        0 on success, 1 on any user facing error or, with ``--check``,
-        when the referee finds a broken rule.
-    """
-    options = CommandLine(sys.argv[1:] if argv is None else argv)
-    if not options.map_path.is_file():
-        print(f"fly_in: error: map file not found: {options.map_path}",
-              file=sys.stderr)
-        return 1
-    reader = ChartReader(options.map_path)
-    try:
-        fleet = reader.fleet_size()
-        space = reader.airspace()
-    except ChartError as exc:
-        print(f"fly_in: error: {exc}", file=sys.stderr)
-        return 1
-    except (OSError, UnicodeDecodeError) as exc:
-        print(f"fly_in: error: cannot read {options.map_path}: {exc}",
-              file=sys.stderr)
-        return 1
-    if not ReachMap(space).end_reachable:
-        print(f"fly_in: error: no route from {space.start.name} to "
-              f"{space.end.name}: the map cannot be solved",
-              file=sys.stderr)
-        return 1
-    routes = FleetPlanner(space, fleet).plan()
-    if routes is None:
-        print("fly_in: error: no plan found for the whole fleet",
-              file=sys.stderr)
-        return 1
-    board = Board(space, Palette(options.color))
-    log = TurnLog(routes, board.tint)
-    timeline = Timeline(routes, space.start.name, space.end.name)
-    if options.visual:
-        print("\n".join(board.render(timeline.at(0), fleet)))
-    for turn, line in enumerate(log.lines(), start=1):
-        print(line)
-        if options.visual:
-            print("\n".join(board.render(timeline.at(turn), fleet)))
-    print(f"{fleet} drones delivered in {log.turns} turns",
-          file=sys.stderr)
-    if options.check:
-        faults = Referee(space).review(routes)
-        for fault in faults:
-            print(f"referee: {fault}", file=sys.stderr)
-        print(f"referee: {len(faults)} faults", file=sys.stderr)
-        if faults:
+        Args:
+            argv: Raw command line arguments, without the program name.
+        """
+        self.options = CommandLine(argv)
+
+    def run(self) -> int:
+        """Run the program and return its exit status.
+
+        Returns:
+            0 on success, 1 on any user facing error or, with
+            ``--check``, when the referee finds a broken rule.
+        """
+        options = self.options
+        if not options.map_path.is_file():
+            print(f"fly_in: error: map file not found: {options.map_path}",
+                  file=sys.stderr)
             return 1
-    return 0
+        reader = ChartReader(options.map_path)
+        try:
+            fleet = reader.fleet_size()
+            space = reader.airspace()
+        except ChartError as exc:
+            print(f"fly_in: error: {exc}", file=sys.stderr)
+            return 1
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"fly_in: error: cannot read {options.map_path}: {exc}",
+                  file=sys.stderr)
+            return 1
+        if not ReachMap(space).end_reachable:
+            print(f"fly_in: error: no route from {space.start.name} to "
+                  f"{space.end.name}: the map cannot be solved",
+                  file=sys.stderr)
+            return 1
+        routes = FleetPlanner(space, fleet).plan()
+        if routes is None:
+            print("fly_in: error: no plan found for the whole fleet",
+                  file=sys.stderr)
+            return 1
+        board = Board(space, Palette(options.color))
+        log = TurnLog(routes, board.tint)
+        timeline = Timeline(routes, space.start.name, space.end.name)
+        if options.visual:
+            print("\n".join(board.render(timeline.at(0), fleet)))
+        for turn, line in enumerate(log.lines(), start=1):
+            print(line)
+            if options.visual:
+                print("\n".join(board.render(timeline.at(turn), fleet)))
+        print(f"{fleet} drones delivered in {log.turns} turns",
+              file=sys.stderr)
+        if options.check:
+            faults = Referee(space).review(routes)
+            for fault in faults:
+                print(f"referee: {fault}", file=sys.stderr)
+            print(f"referee: {len(faults)} faults", file=sys.stderr)
+            if faults:
+                return 1
+        return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(FlyIn(sys.argv[1:]).run())

@@ -150,22 +150,23 @@ def test_referee_catches(mini: Airspace, broken: str, message: str) -> None:
 
 def test_cli_reports_unsolvable_map(capsys: pytest.CaptureFixture[str]
                                     ) -> None:
-    code = fly_in.main([str(MAPS / "custom" / "01_cut_off_dock.txt")])
+    code = fly_in.FlyIn([str(MAPS / "custom" / "01_cut_off_dock.txt")]).run()
     assert code == 1
     assert "no route from pad to dock" in capsys.readouterr().err
 
 
 def test_cli_reports_parse_error(capsys: pytest.CaptureFixture[str]
                                  ) -> None:
-    code = fly_in.main([str(MAPS / "invalid" / "07_duplicate_zone.txt")])
+    broken = MAPS / "invalid" / "07_duplicate_zone.txt"
+    code = fly_in.FlyIn([str(broken)]).run()
     assert code == 1
     assert "line 5: zone 'relay' is defined twice" in capsys.readouterr().err
 
 
 def test_cli_check_keeps_stdout(capsys: pytest.CaptureFixture[str]) -> None:
-    assert fly_in.main([str(PUZZLE)]) == 0
+    assert fly_in.FlyIn([str(PUZZLE)]).run() == 0
     plain = capsys.readouterr().out
-    assert fly_in.main(["--check", str(PUZZLE)]) == 0
+    assert fly_in.FlyIn(["--check", str(PUZZLE)]).run() == 0
     checked = capsys.readouterr()
     assert checked.out == plain == "\n".join(PUZZLE_LINES) + "\n"
     assert "referee: 0 faults" in checked.err
