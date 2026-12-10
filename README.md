@@ -71,6 +71,64 @@ Extra maps live next to the subject ones:
 - `maps/custom/` – valid maps used to test edge cases (e.g. an unreachable
   end zone).
 
+## Example
+
+Input, `maps/easy/02_simple_fork.txt`: four drones, a junction that holds
+two of them and two single lanes towards the goal.
+
+```text
+nb_drones: 4
+
+start_hub: start 0 0 [color=green]
+hub: junction 1 0 [color=yellow max_drones=2]
+hub: path_a 2 1 [color=blue]
+hub: path_b 2 -1 [color=blue]
+end_hub: goal 3 0 [color=red]
+
+connection: start-junction [max_link_capacity=2]
+connection: junction-path_a
+connection: junction-path_b
+connection: path_a-goal
+connection: path_b-goal
+```
+
+Expected output of `python3 fly_in.py --check maps/easy/02_simple_fork.txt`:
+
+```text
+D1-junction D2-junction
+D1-path_a D2-path_b D3-junction D4-junction
+D1-goal D2-goal D3-path_a D4-path_b
+D3-goal D4-goal
+```
+
+and on standard error:
+
+```text
+4 drones delivered in 4 turns
+referee: 0 faults
+```
+
+Two drones enter the junction together (its capacity is 2), then split
+over both lanes while the next two take their place; the fleet lands in 4
+turns, the optimum.
+
+A drone flying towards a restricted zone is printed on the connection for
+the first of its two turns, as in `maps/medium/03_priority_puzzle.txt`:
+
+```text
+D1-fast_junction D3-start-slow_path1
+D1-fast_path D2-fast_junction D3-slow_path1 D5-start-slow_path1
+```
+
+Errors stop the program with status `1` and a message on standard error:
+
+```text
+$ python3 fly_in.py maps/invalid/06_dash_in_name.txt
+fly_in: error: line 4: zone name 'north-gate' cannot contain dashes or spaces
+$ python3 fly_in.py maps/custom/01_cut_off_dock.txt
+fly_in: error: no route from pad to dock: the map cannot be solved
+```
+
 ## Algorithm
 
 ### Idea: space-time reservations
