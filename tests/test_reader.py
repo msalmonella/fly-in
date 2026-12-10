@@ -26,6 +26,7 @@ def chart(tmp_path: Path, body: str) -> ChartReader:
 
 @pytest.mark.parametrize("path", SUBJECT_MAPS, ids=lambda path: path.stem)
 def test_subject_maps_load(path: Path) -> None:
+    """Every shipped map parses and its end can be reached."""
     reader = ChartReader(path)
     space = reader.airspace()
     assert reader.fleet_size() >= 1
@@ -34,6 +35,7 @@ def test_subject_maps_load(path: Path) -> None:
 
 
 def test_subject_maps_totals() -> None:
+    """The shipped maps hold 150 zones and 180 links in total."""
     zones = links = 0
     for path in SUBJECT_MAPS:
         space = ChartReader(path).airspace()
@@ -44,6 +46,7 @@ def test_subject_maps_totals() -> None:
 
 @pytest.mark.parametrize("path", INVALID_MAPS, ids=lambda path: path.stem)
 def test_invalid_maps_fail_with_their_expected_message(path: Path) -> None:
+    """Each invalid map raises the error named on its first line."""
     expected = path.read_text().splitlines()[0].removeprefix("# expect: ")
     reader = ChartReader(path)
     with pytest.raises(ChartError) as caught:
@@ -53,11 +56,13 @@ def test_invalid_maps_fail_with_their_expected_message(path: Path) -> None:
 
 
 def test_cut_off_map_parses_but_has_no_route() -> None:
+    """A valid map without a route parses, but its end is unreachable."""
     space = ChartReader(MAPS / "custom" / "01_cut_off_dock.txt").airspace()
     assert not ReachMap(space).end_reachable
 
 
 def test_bom_and_windows_line_endings(tmp_path: Path) -> None:
+    """A UTF-8 byte order mark and CRLF line endings are accepted."""
     path = tmp_path / "windows.txt"
     text = ("nb_drones: 2\r\nstart_hub: s 0 0 [color=green]\r\n"
             "end_hub: e 1 0\r\nconnection: s-e\r\n")
@@ -70,6 +75,7 @@ def test_bom_and_windows_line_endings(tmp_path: Path) -> None:
 
 
 def test_error_reports_the_real_line_number(tmp_path: Path) -> None:
+    """Comments and blank lines still count in the reported line."""
     reader = chart(tmp_path, "# header\n\nnb_drones: 2\n\n"
                              "start_hub: s 0 0\nhub: bad x 0\n")
     with pytest.raises(ChartError) as caught:
@@ -78,6 +84,7 @@ def test_error_reports_the_real_line_number(tmp_path: Path) -> None:
 
 
 def test_metadata_in_any_order(tmp_path: Path) -> None:
+    """Metadata tags may come in any order inside the brackets."""
     reader = chart(tmp_path, "nb_drones: 1\nstart_hub: s 0 0\n"
                              "hub: h 1 0 [max_drones=3 color=cyan "
                              "zone=priority]\nend_hub: e 2 0\n")
@@ -87,6 +94,7 @@ def test_metadata_in_any_order(tmp_path: Path) -> None:
 
 
 def test_terminal_capacity_is_ignored(tmp_path: Path) -> None:
+    """max_drones on the start and end zones is ignored, even if bad."""
     reader = chart(tmp_path, "nb_drones: 1\n"
                              "start_hub: s 0 0 [max_drones=abc]\n"
                              "end_hub: e 1 0 [max_drones=0]\n")
@@ -95,6 +103,7 @@ def test_terminal_capacity_is_ignored(tmp_path: Path) -> None:
 
 
 def test_link_capacity_and_spacing(tmp_path: Path) -> None:
+    """Extra spaces and a trailing comment keep the link capacity."""
     reader = chart(tmp_path, "nb_drones: 1\nstart_hub: s 0 0\n"
                              "end_hub: e 1 0\n"
                              "  connection :  s-e   [max_link_capacity=4] "
@@ -117,6 +126,7 @@ def test_link_capacity_and_spacing(tmp_path: Path) -> None:
     ("hub h 3 3", "line must start with '<keyword>:'"),
 ])
 def test_broken_lines(tmp_path: Path, line: str, message: str) -> None:
+    """Each malformed line is reported with its message on line 4."""
     reader = chart(tmp_path, "nb_drones: 1\nstart_hub: s 0 0\n"
                              f"end_hub: e 1 0\n{line}\n")
     with pytest.raises(ChartError) as caught:
@@ -132,6 +142,7 @@ def test_broken_lines(tmp_path: Path, line: str, message: str) -> None:
     ("drones: 3\n", "first line must be 'nb_drones: <count>'"),
 ])
 def test_bad_drone_count(tmp_path: Path, first: str, message: str) -> None:
+    """A missing, zero or non numeric drone count is refused."""
     with pytest.raises(ChartError) as caught:
         chart(tmp_path, first).fleet_size()
     assert message in str(caught.value)

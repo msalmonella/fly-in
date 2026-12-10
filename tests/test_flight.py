@@ -66,17 +66,20 @@ def lane(space: Airspace, first: str, second: str) -> Link:
 
 
 def test_puzzle_turn_lines() -> None:
+    """The priority puzzle prints exactly the expected turn lines."""
     _, routes = planned(PUZZLE)
     assert TurnLog(routes).lines() == PUZZLE_LINES
 
 
 def test_idle_drones_are_left_out() -> None:
+    """A drone that does not move in a turn is left out of its line."""
     hop = Hop(2, Link("s", "a"), "a")
     log = TurnLog([Route(2, [hop]), Route(1, [Hop(1, Link("s", "a"), "a")])])
     assert log.lines() == ["D1-a", "D2-a"]
 
 
 def test_tint_is_applied_to_places() -> None:
+    """The tint callback changes the place, never the drone name."""
     log = TurnLog([Route(1, [Hop(1, Link("s", "a"), "a")])],
                   tint=lambda hop: hop.place.upper())
     assert log.lines() == ["D1-A"]
@@ -87,6 +90,7 @@ def test_tint_is_applied_to_places() -> None:
     for path in (MAPS / folder).glob("*.txt")
 ), ids=lambda path: path.stem)
 def test_timeline_keeps_every_drone(path: Path) -> None:
+    """No drone is lost or doubled in any snapshot of the replay."""
     space, routes = planned(path)
     line = Timeline(routes, space.start.name, space.end.name)
     for turn in range(line.turns + 1):
@@ -99,6 +103,7 @@ def test_timeline_keeps_every_drone(path: Path) -> None:
 
 
 def test_timeline_shows_drones_in_transit() -> None:
+    """A drone halfway to a restricted zone is listed on its link."""
     space, routes = planned(PUZZLE)
     shot = Timeline(routes, space.start.name, space.end.name).at(1)
     assert shot.transit == {"start-slow_path1": ["D3"]}
@@ -113,6 +118,7 @@ def good_hops(space: Airspace) -> list[Hop]:
 
 
 def test_referee_accepts_a_legal_flight(mini: Airspace) -> None:
+    """A legal flight through a restricted zone gets no fault."""
     assert Referee(mini).review([Route(1, good_hops(mini))]) == []
 
 
@@ -128,6 +134,7 @@ def test_referee_accepts_a_legal_flight(mini: Airspace) -> None:
     ("fake_link", "jumps from s to e without a connection"),
 ])
 def test_referee_catches(mini: Airspace, broken: str, message: str) -> None:
+    """Each kind of illegal move is reported by the referee."""
     sa, ar, re_ = (lane(mini, "s", "a"), lane(mini, "a", "r"),
                    lane(mini, "r", "e"))
     flights = {
@@ -150,6 +157,7 @@ def test_referee_catches(mini: Airspace, broken: str, message: str) -> None:
 
 def test_cli_reports_unsolvable_map(capsys: pytest.CaptureFixture[str]
                                     ) -> None:
+    """An unreachable end is reported on stderr with exit status 1."""
     code = fly_in.FlyIn([str(MAPS / "custom" / "01_cut_off_dock.txt")]).run()
     assert code == 1
     assert "no route from pad to dock" in capsys.readouterr().err
@@ -157,6 +165,7 @@ def test_cli_reports_unsolvable_map(capsys: pytest.CaptureFixture[str]
 
 def test_cli_reports_parse_error(capsys: pytest.CaptureFixture[str]
                                  ) -> None:
+    """A parse error is reported with its line number and status 1."""
     broken = MAPS / "invalid" / "07_duplicate_zone.txt"
     code = fly_in.FlyIn([str(broken)]).run()
     assert code == 1
@@ -164,6 +173,7 @@ def test_cli_reports_parse_error(capsys: pytest.CaptureFixture[str]
 
 
 def test_cli_check_keeps_stdout(capsys: pytest.CaptureFixture[str]) -> None:
+    """--check writes its report to stderr and leaves stdout alone."""
     assert fly_in.FlyIn([str(PUZZLE)]).run() == 0
     plain = capsys.readouterr().out
     assert fly_in.FlyIn(["--check", str(PUZZLE)]).run() == 0

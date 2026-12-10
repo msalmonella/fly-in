@@ -43,11 +43,13 @@ def plan_turns(space: Airspace, fleet: int) -> int:
 
 
 def test_challenger_entry_latency_is_nineteen() -> None:
+    """The challenger start is 19 turns from the end, as in the subject."""
     space, _ = load("challenger/01_the_impossible_dream")
     assert TurnsToGoal(space).turns(space.start.name) == 19
 
 
 def test_priority_path_wins_the_tie() -> None:
+    """Equal lengths are broken in favour of priority zones."""
     space, _ = load("medium/03_priority_puzzle")
     goal = TurnsToGoal(space)
     assert goal.rank("start") == (4, -2)
@@ -55,6 +57,7 @@ def test_priority_path_wins_the_tie() -> None:
 
 
 def test_blocked_zone_has_no_distance(tmp_path: Path) -> None:
+    """A blocked zone, and a zone only behind it, get no distance."""
     chart = tmp_path / "wall.txt"
     chart.write_text("nb_drones: 1\nstart_hub: s 0 0\n"
                      "hub: wall 1 0 [zone=blocked]\nend_hub: e 2 0\n"
@@ -65,6 +68,7 @@ def test_blocked_zone_has_no_distance(tmp_path: Path) -> None:
 
 
 def test_ledger_zone_capacity() -> None:
+    """A zone accepts bookings up to its max_drones, turn by turn."""
     ledger = Ledger()
     hub = Zone("hub", 0, 0, max_drones=2)
     ledger.book_zone("hub", 3)
@@ -75,6 +79,7 @@ def test_ledger_zone_capacity() -> None:
 
 
 def test_ledger_start_is_unlimited() -> None:
+    """The start zone never runs out of room."""
     ledger = Ledger()
     pad = Zone("pad", 0, 0, role=ZoneRole.START)
     for _ in range(100):
@@ -83,6 +88,7 @@ def test_ledger_start_is_unlimited() -> None:
 
 
 def test_ledger_link_is_shared_both_ways() -> None:
+    """A link booked as a-b is also full when used as b-a."""
     ledger = Ledger()
     ledger.book_link(Link("a", "b"), 2)
     assert not ledger.link_has_room(Link("b", "a"), 2)
@@ -90,6 +96,7 @@ def test_ledger_link_is_shared_both_ways() -> None:
 
 
 def test_book_route_frees_restricted_link_on_landing() -> None:
+    """A restricted move books the link at take off, the zone on landing."""
     ledger = Ledger()
     lane = Link("pad", "roof")
     route = Route(1, [Hop(1, lane, "roof", in_transit=True),
@@ -102,6 +109,7 @@ def test_book_route_frees_restricted_link_on_landing() -> None:
 
 
 def test_book_route_books_waiting_turns() -> None:
+    """A drone waiting between two hops keeps its zone booked."""
     ledger = Ledger()
     route = Route(1, [Hop(1, Link("pad", "hub"), "hub"),
                       Hop(4, Link("hub", "dock"), "dock")])
@@ -113,17 +121,20 @@ def test_book_route_books_waiting_turns() -> None:
 @pytest.mark.parametrize("name", [name for name in OPTIMUM
                                   if not name.startswith("challenger")])
 def test_within_a_quarter_of_optimum(name: str) -> None:
+    """Every graded map stays within 1.25 times its optimum."""
     space, fleet = load(name)
     assert plan_turns(space, fleet) <= OPTIMUM[name] * 1.25
 
 
 @pytest.mark.parametrize("name", list(OPTIMUM))
 def test_reaches_the_optimum(name: str) -> None:
+    """Every shipped map, the challenger included, reaches its optimum."""
     space, fleet = load(name)
     assert plan_turns(space, fleet) == OPTIMUM[name]
 
 
 def test_horizon_is_widened_when_too_short() -> None:
+    """A horizon that is far too short is widened until a plan fits."""
     space, fleet = load("hard/02_capacity_hell")
     planner = FleetPlanner(space, fleet)
     planner.horizon = lambda: 3  # type: ignore[method-assign]
@@ -133,6 +144,7 @@ def test_horizon_is_widened_when_too_short() -> None:
 
 
 def test_one_drone_takes_the_shortest_time() -> None:
+    """A lone drone takes the fastest path, through the priority zones."""
     space, _ = load("medium/03_priority_puzzle")
     routes = FleetPlanner(space, 1).plan()
     assert routes is not None

@@ -59,27 +59,32 @@ def via_wide(space: Airspace, drone: int, turn: int, wait: int = 0) -> Route:
 
 
 def test_single_file_is_legal(space: Airspace) -> None:
+    """Drones following each other one turn apart break no rule."""
     routes = [via_a(space, 1, 1), via_a(space, 2, 2), via_a(space, 3, 3)]
     assert Referee(space).review(routes) == []
 
 
 def test_queue_on_restricted_link_is_legal(space: Airspace) -> None:
+    """The subject's queue on a restricted link is legal."""
     routes = [via_a(space, 1, 1), via_a(space, 2, 2)]
     assert Referee(space).review(routes) == []
 
 
 def test_wide_zone_holds_two(space: Airspace) -> None:
+    """A zone with max_drones=2 may hold two drones at once."""
     routes = [via_wide(space, 1, 1, 1), via_wide(space, 2, 2, 1)]
     assert Referee(space).review(routes) == []
 
 
 def test_same_turn_into_narrow_zone(space: Airspace) -> None:
+    """Two drones entering a narrow zone together overflow it and its link."""
     faults = Referee(space).review([via_a(space, 1, 1), via_a(space, 2, 1)])
     assert "turn 1: link s-a carries 2 drones (max 1): D1 D2" in faults
     assert "turn 1: zone a holds 2 drones (max 1): D1 D2" in faults
 
 
 def test_wide_zone_refuses_a_third(space: Airspace) -> None:
+    """A third drone in a max_drones=2 zone is reported."""
     routes = [via_wide(space, 1, 1, 2), via_wide(space, 2, 2, 1),
               via_wide(space, 3, 3)]
     faults = Referee(space).review(routes)
@@ -87,12 +92,14 @@ def test_wide_zone_refuses_a_third(space: Airspace) -> None:
 
 
 def test_link_used_twice_in_a_turn(space: Airspace) -> None:
+    """Two drones on a capacity-1 link in the same turn are reported."""
     routes = [via_wide(space, 1, 1), via_wide(space, 2, 1)]
     faults = Referee(space).review(routes)
     assert "turn 2: link wide-e carries 2 drones (max 1): D1 D2" in faults
 
 
 def test_waiting_drone_still_holds_its_zone(space: Airspace) -> None:
+    """A drone waiting in a zone still counts against its capacity."""
     sa, ar, re_ = link(space, "s", "a"), link(space, "a", "r"), \
         link(space, "r", "e")
     sleeper = Route(1, [Hop(1, sa, "a"), Hop(4, ar, "r", in_transit=True),
@@ -106,6 +113,7 @@ def test_waiting_drone_still_holds_its_zone(space: Airspace) -> None:
     for path in (MAPS / folder).glob("*.txt")
 ), ids=lambda path: path.stem)
 def test_planner_plans_pass_the_referee(chart: Path) -> None:
+    """Every plan made for a shipped map passes the referee."""
     reader = ChartReader(chart)
     space = reader.airspace()
     routes = FleetPlanner(space, reader.fleet_size()).plan()
