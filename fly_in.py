@@ -70,8 +70,12 @@ class FlyIn:
             ``--check``, when the referee finds a broken rule.
         """
         options = self.options
-        if not options.map_path.is_file():
+        if not options.map_path.exists():
             print(f"fly_in: error: map file not found: {options.map_path}",
+                  file=sys.stderr)
+            return 1
+        if not options.map_path.is_file():
+            print(f"fly_in: error: not a file: {options.map_path}",
                   file=sys.stderr)
             return 1
         reader = ChartReader(options.map_path)

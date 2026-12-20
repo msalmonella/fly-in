@@ -163,6 +163,15 @@ def test_cli_reports_unsolvable_map(capsys: pytest.CaptureFixture[str]
     assert "no route from pad to dock" in capsys.readouterr().err
 
 
+def test_cli_reports_missing_file_or_folder(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A missing path and a folder get two different messages."""
+    assert fly_in.FlyIn([str(tmp_path / "nope.txt")]).run() == 1
+    assert "map file not found" in capsys.readouterr().err
+    assert fly_in.FlyIn([str(tmp_path)]).run() == 1
+    assert "not a file" in capsys.readouterr().err
+
+
 def test_cli_reports_parse_error(capsys: pytest.CaptureFixture[str]
                                  ) -> None:
     """A parse error is reported with its line number and status 1."""
