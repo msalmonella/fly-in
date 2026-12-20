@@ -117,4 +117,8 @@ class FlyIn:
 
 
 if __name__ == "__main__":
-    sys.exit(FlyIn(sys.argv[1:]).run())
+    try:
+        sys.exit(FlyIn(sys.argv[1:]).run())
+    except KeyboardInterrupt:
+        print("\nfly_in: interrupted", file=sys.stderr)
+        sys.exit(130)
