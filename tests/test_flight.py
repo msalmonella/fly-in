@@ -206,6 +206,17 @@ def test_cli_delay_pauses_visual_turns(
     capsys.readouterr()
 
 
+def test_cli_stats_only_with_visual(
+        capsys: pytest.CaptureFixture[str]) -> None:
+    """The stats footer goes to stderr, and only for --visual runs."""
+    assert fly_in.FlyIn([str(PUZZLE)]).run() == 0
+    assert "stats:" not in capsys.readouterr().err
+    assert fly_in.FlyIn(["--visual", str(PUZZLE)]).run() == 0
+    output = capsys.readouterr()
+    assert "stats:" not in output.out
+    assert "stats: busiest zones: merge_point (5)" in output.err
+
+
 def test_cli_redraw_keeps_every_turn_line(
         capsys: pytest.CaptureFixture[str]) -> None:
     """A redrawn frame clears the screen and repeats the lines so far."""

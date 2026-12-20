@@ -275,6 +275,18 @@ make run MAP=maps/hard/02_capacity_hell.txt ARGS="--visual --delay 0.5"
 When the output is piped nothing is cleared, the frames are simply written
 one after the other.
 
+**Stats footer.** A `--visual` run ends with a few numbers on standard
+error (`flight/stats.py`): how many turns the drones spent waiting, which
+drone waited the longest, and the three zones where drones spent the most
+turns, which are usually the bottlenecks of the map:
+
+```text
+12 drones delivered in 16 turns
+stats: waiting 26 turns in total, 2.2 per drone
+stats: longest wait D11, 6 turns
+stats: busiest zones: priority_bypass2 (19), convergence (17), final_bottleneck (14)
+```
+
 **Why it helps.** The turn lines only say who moved. The board shows what the
 planner had to deal with: which zones are full (red gauges are the
 bottlenecks), where drones wait instead of moving, which drones are halfway

@@ -6,6 +6,7 @@ from skyroute.airspace.link import Link
 from skyroute.charts.reader import ChartReader
 from skyroute.flight.route import Hop, Route
 from skyroute.flight.stats import FleetStats
+from skyroute.flight.timeline import Timeline
 from skyroute.planning.fleet import FleetPlanner
 
 CUSTOM = Path(__file__).resolve().parent.parent / "maps" / "custom"
@@ -55,6 +56,28 @@ def test_tie_on_longest_wait_goes_to_lowest_number() -> None:
     stats = FleetStats([Route(2, [hop]), Route(1, [hop])])
     longest = stats.longest_wait()
     assert longest is not None and longest.drone == 1
+
+
+def test_queue_footer() -> None:
+    """The footer of the queue names D2 and the restricted tunnel."""
+    reader = ChartReader(CUSTOM / "02_restricted_queue.txt")
+    space = reader.airspace()
+    routes = FleetPlanner(space, reader.fleet_size()).plan()
+    assert routes is not None
+    timeline = Timeline(routes, space.start.name, space.end.name)
+    stats = FleetStats(routes)
+    assert stats.busiest(space, timeline) == [("tunnel", 2)]
+    assert stats.footer(space, timeline) == [
+        "stats: waiting 1 turn in total, 0.5 per drone",
+        "stats: longest wait D2, 1 turn",
+        "stats: busiest zones: tunnel (2)",
+    ]
+
+
+def test_plural() -> None:
+    """Only a count of one keeps the singular."""
+    assert FleetStats.plural(1, "turn") == "turn"
+    assert [FleetStats.plural(n, "turn") for n in (0, 2)] == ["turns"] * 2
 
 
 def test_empty_fleet() -> None:

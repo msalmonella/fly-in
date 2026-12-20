@@ -11,6 +11,7 @@ from skyroute.display.board import Board
 from skyroute.display.palette import Palette
 from skyroute.flight.log import TurnLog
 from skyroute.flight.referee import Referee
+from skyroute.flight.stats import FleetStats
 from skyroute.flight.timeline import Timeline
 from skyroute.planning.fleet import FleetPlanner
 from skyroute.planning.reach import ReachMap
@@ -118,10 +119,14 @@ class FlyIn:
         log = TurnLog(routes, board.tint)
         timeline = Timeline(routes, space.start.name, space.end.name)
         self.replay(log.lines(), board, timeline, fleet)
-        drones = "drone" if fleet == 1 else "drones"
-        turns = "turn" if log.turns == 1 else "turns"
+        stats = FleetStats(routes)
+        drones = stats.plural(fleet, "drone")
+        turns = stats.plural(log.turns, "turn")
         print(f"{fleet} {drones} delivered in {log.turns} {turns}",
               file=sys.stderr)
+        if options.visual:
+            for line in stats.footer(space, timeline):
+                print(line, file=sys.stderr)
         if options.check:
             faults = Referee(space).review(routes)
             for fault in faults:
