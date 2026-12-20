@@ -2,6 +2,7 @@
 
 import argparse
 import sys
+import time
 from pathlib import Path
 
 from skyroute.charts.errors import ChartError
@@ -24,6 +25,7 @@ class CommandLine:
         color: Use ANSI colours (off for ``--no-color`` or when the
             output is not a terminal).
         check: Let the referee replay the plan and report broken rules.
+        delay: Seconds to wait before each turn of the visual replay.
     """
 
     def __init__(self, argv: list[str]) -> None:
@@ -44,11 +46,17 @@ class CommandLine:
                             help="never use terminal colours")
         parser.add_argument("--check", action="store_true",
                             help="replay the plan with the rule referee")
+        parser.add_argument("--delay", type=float, default=0.0,
+                            metavar="SECONDS",
+                            help="with --visual, pause after each turn")
         args = parser.parse_args(argv)
+        if not 0 <= args.delay <= 10:
+            parser.error("--delay must be between 0 and 10 seconds")
         self.map_path: Path = args.map
         self.visual: bool = args.visual
         self.color: bool = not args.no_color and sys.stdout.isatty()
         self.check: bool = args.check
+        self.delay: float = args.delay
 
 
 class FlyIn:
@@ -105,6 +113,9 @@ class FlyIn:
         if options.visual:
             print("\n".join(board.render(timeline.at(0), fleet)))
         for turn, line in enumerate(log.lines(), start=1):
+            if options.visual and options.delay > 0:
+                sys.stdout.flush()
+                time.sleep(options.delay)
             print(line)
             if options.visual:
                 print("\n".join(board.render(timeline.at(turn), fleet)))

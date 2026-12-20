@@ -1,5 +1,6 @@
 """Turn output, timeline replay, referee movement rules and the CLI."""
 
+import time
 from pathlib import Path
 
 import pytest
@@ -190,6 +191,26 @@ def test_cli_summary_counts_in_singular(
     assert "1 drone delivered in 1 turn\n" in capsys.readouterr().err
     assert fly_in.FlyIn([str(PUZZLE)]).run() == 0
     assert "5 drones delivered in 6 turns\n" in capsys.readouterr().err
+
+
+def test_cli_delay_pauses_visual_turns(
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str]) -> None:
+    """--delay sleeps once per turn, and only together with --visual."""
+    naps: list[float] = []
+    monkeypatch.setattr(time, "sleep", naps.append)
+    assert fly_in.FlyIn(["--delay", "0.5", str(PUZZLE)]).run() == 0
+    assert naps == []
+    assert fly_in.FlyIn(["--visual", "--delay", "0.5", str(PUZZLE)]).run() == 0
+    assert naps == [0.5] * len(PUZZLE_LINES)
+    capsys.readouterr()
+
+
+@pytest.mark.parametrize("value", ["-1", "11", "nan"])
+def test_cli_rejects_bad_delay(value: str) -> None:
+    """A negative, too long or not-a-number delay stops argparse."""
+    with pytest.raises(SystemExit):
+        fly_in.CommandLine(["--delay", value, str(PUZZLE)])
 
 
 def test_cli_reports_missing_file_or_folder(
