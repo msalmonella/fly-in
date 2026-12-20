@@ -206,6 +206,25 @@ def test_cli_delay_pauses_visual_turns(
     capsys.readouterr()
 
 
+def test_cli_redraw_keeps_every_turn_line(
+        capsys: pytest.CaptureFixture[str]) -> None:
+    """A redrawn frame clears the screen and repeats the lines so far."""
+    app = fly_in.FlyIn(["--visual", str(PUZZLE)])
+    app.options.redraw = True
+    assert app.run() == 0
+    frames = capsys.readouterr().out.split(fly_in.CLEAR_SCREEN)[1:]
+    assert len(frames) == len(PUZZLE_LINES) + 1
+    assert frames[-1].startswith("\n".join(PUZZLE_LINES) + "\n-- turn 6")
+
+
+def test_cli_visual_without_terminal_never_clears(
+        capsys: pytest.CaptureFixture[str]) -> None:
+    """Piped output is never cleared, even with a delay."""
+    app = fly_in.FlyIn(["--visual", "--delay", "0.01", str(PUZZLE)])
+    assert app.run() == 0
+    assert fly_in.CLEAR_SCREEN not in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("value", ["-1", "11", "nan"])
 def test_cli_rejects_bad_delay(value: str) -> None:
     """A negative, too long or not-a-number delay stops argparse."""

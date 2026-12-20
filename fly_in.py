@@ -15,6 +15,9 @@ from skyroute.flight.timeline import Timeline
 from skyroute.planning.fleet import FleetPlanner
 from skyroute.planning.reach import ReachMap
 
+# Move the cursor home and clear the terminal.
+CLEAR_SCREEN = "\033[H\033[2J"
+
 
 class CommandLine:
     """Parse and hold the options given on the command line.
@@ -26,6 +29,8 @@ class CommandLine:
             output is not a terminal).
         check: Let the referee replay the plan and report broken rules.
         delay: Seconds to wait before each turn of the visual replay.
+        redraw: Clear the terminal before each frame of a slowed visual
+            replay, so the board stays in place (only on a terminal).
     """
 
     def __init__(self, argv: list[str]) -> None:
@@ -57,6 +62,8 @@ class CommandLine:
         self.color: bool = not args.no_color and sys.stdout.isatty()
         self.check: bool = args.check
         self.delay: float = args.delay
+        self.redraw: bool = (self.visual and self.delay > 0
+                             and sys.stdout.isatty())
 
 
 class FlyIn:
@@ -110,15 +117,7 @@ class FlyIn:
         board = Board(space, Palette(options.color))
         log = TurnLog(routes, board.tint)
         timeline = Timeline(routes, space.start.name, space.end.name)
-        if options.visual:
-            print("\n".join(board.render(timeline.at(0), fleet)))
-        for turn, line in enumerate(log.lines(), start=1):
-            if options.visual and options.delay > 0:
-                sys.stdout.flush()
-                time.sleep(options.delay)
-            print(line)
-            if options.visual:
-                print("\n".join(board.render(timeline.at(turn), fleet)))
+        self.replay(log.lines(), board, timeline, fleet)
         drones = "drone" if fleet == 1 else "drones"
         turns = "turn" if log.turns == 1 else "turns"
         print(f"{fleet} {drones} delivered in {log.turns} {turns}",
@@ -131,6 +130,33 @@ class FlyIn:
             if faults:
                 return 1
         return 0
+
+    def replay(self, lines: list[str], board: Board, timeline: Timeline,
+               fleet: int) -> None:
+        """Print the turn lines, each followed by the board with --visual.
+
+        Args:
+            lines: Turn lines of the plan.
+            board: Panel drawer of the network.
+            timeline: Fleet positions after every turn.
+            fleet: Total number of drones.
+        """
+        options = self.options
+        if not options.visual:
+            for line in lines:
+                print(line)
+            return
+        for turn in range(len(lines) + 1):
+            if turn and options.delay > 0:
+                sys.stdout.flush()
+                time.sleep(options.delay)
+            if options.redraw:
+                print(CLEAR_SCREEN, end="")
+                shown = lines[:turn]
+            else:
+                shown = lines[turn - 1:turn]
+            frame = shown + board.render(timeline.at(turn), fleet)
+            print("\n".join(frame))
 
 
 if __name__ == "__main__":
