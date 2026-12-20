@@ -8,6 +8,7 @@ from skyroute.airspace.network import Airspace
 from skyroute.airspace.zone import Zone, ZoneRole
 
 from .errors import ChartError
+from .tags import Tags
 
 ZONE_PREFIXES = {role.value: role for role in ZoneRole}
 ZONE_TAGS = frozenset({"zone", "color", "max_drones"})
@@ -149,19 +150,9 @@ class ChartReader:
         if not first or not second:
             raise ChartError(line_no, f"connection '{fields[0]}' misses "
                                       "a zone name")
-        tags = ChartReader._tags_from(line_no, tail) if bracket else {}
-        unknown = sorted(set(tags) - LINK_TAGS)
-        if unknown:
-            raise ChartError(line_no,
-                             f"unknown connection tag '{unknown[0]}'")
-        capacity = 1
-        if "max_link_capacity" in tags:
-            try:
-                capacity = int(tags["max_link_capacity"])
-            except ValueError:
-                raise ChartError(
-                    line_no, "max_link_capacity must be a positive integer"
-                ) from None
+        tags = Tags(line_no, tail if bracket else None, LINK_TAGS,
+                    "connection")
+        capacity = tags.number("max_link_capacity", 1)
         try:
             return Link(first, second, capacity)
         except ValueError as exc:
@@ -195,54 +186,17 @@ class ChartReader:
             raise ChartError(
                 line_no, f"coordinates of '{name}' must be integers"
             ) from None
-        tags = ChartReader._tags_from(line_no, tail) if bracket else {}
-        unknown = sorted(set(tags) - ZONE_TAGS)
-        if unknown:
-            raise ChartError(line_no, f"unknown zone tag '{unknown[0]}'")
+        tags = Tags(line_no, tail if bracket else None, ZONE_TAGS, "zone")
         try:
-            kind = ZoneKind.from_label(tags.get("zone", "normal"))
+            kind = ZoneKind.from_label(tags.text("zone") or "normal")
         except ValueError as exc:
             raise ChartError(line_no, str(exc)) from None
+        # Start and end zones have no limit: their max_drones is ignored.
         max_drones = 1
-        if role is ZoneRole.WAYPOINT and "max_drones" in tags:
-            try:
-                max_drones = int(tags["max_drones"])
-            except ValueError:
-                raise ChartError(
-                    line_no, "max_drones must be a positive integer"
-                ) from None
+        if role is ZoneRole.WAYPOINT:
+            max_drones = tags.number("max_drones", 1)
         try:
             return Zone(name, x, y, kind=kind, role=role,
-                        color=tags.get("color"), max_drones=max_drones)
+                        color=tags.text("color"), max_drones=max_drones)
         except ValueError as exc:
             raise ChartError(line_no, str(exc)) from None
-
-    @staticmethod
-    def _tags_from(line_no: int, tail: str) -> dict[str, str]:
-        """Split a metadata block into ``key=value`` pairs.
-
-        Args:
-            line_no: Line number, used in error messages.
-            tail: Text after the opening ``[``, e.g. ``"color=red]"``.
-
-        Returns:
-            The tags, keyed by name.
-
-        Raises:
-            ChartError: If the block is not closed at the end of the
-                line, a tag is not ``key=value`` or a key repeats.
-        """
-        if not tail.endswith("]") or "[" in tail or "]" in tail[:-1]:
-            raise ChartError(line_no, "metadata must be a single "
-                                      "'[...]' block at the end of the line")
-        tags: dict[str, str] = {}
-        for token in tail[:-1].split():
-            key, sep, value = token.partition("=")
-            if not sep or not key or not value:
-                raise ChartError(
-                    line_no, f"metadata tag '{token}' must be key=value"
-                )
-            if key in tags:
-                raise ChartError(line_no, f"metadata tag '{key}' is repeated")
-            tags[key] = value
-        return tags
