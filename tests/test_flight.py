@@ -82,6 +82,12 @@ def test_restricted_queue_turn_lines() -> None:
     ]
 
 
+def test_priority_lane_wins_a_tie() -> None:
+    """Between two lanes of equal length the priority one is flown."""
+    _, routes = planned(MAPS / "custom" / "03_priority_tie.txt")
+    assert TurnLog(routes).lines() == ["D1-express", "D1-harbor"]
+
+
 def test_idle_drones_are_left_out() -> None:
     """A drone that does not move in a turn is left out of its line."""
     hop = Hop(2, Link("s", "a"), "a")

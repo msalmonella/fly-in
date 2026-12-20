@@ -1,0 +1,14 @@
+# Two lanes of the same length: one through a normal zone, one through a
+# priority zone. The normal lane is written first, so a drone that ends up
+# in the priority lane did not get there by file order. Best possible: 2 turns.
+nb_drones: 1
+
+start_hub: dock 0 0 [color=green]
+hub: plain 1 1 [color=gray]
+hub: express 1 -1 [zone=priority color=gold]
+end_hub: harbor 2 0 [color=red]
+
+connection: dock-plain
+connection: dock-express
+connection: plain-harbor
+connection: express-harbor
