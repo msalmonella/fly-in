@@ -49,14 +49,15 @@ make clean            # remove caches
 The program can also be called directly:
 
 ```sh
-python3 fly_in.py [--visual] [--no-color] [--check] <map file>
+python3 fly_in.py [--visual] [--delay SECONDS] [--no-color] [--check] <map file>
 ```
 
-| option       | effect                                                                   |
-|--------------|--------------------------------------------------------------------------|
-| `--visual`   | draw the zones and the drones after every turn                           |
-| `--no-color` | never write colour codes (they are also off when stdout is not a tty)    |
-| `--check`    | replay the plan with the referee and report any broken rule on stderr    |
+| option            | effect                                                                   |
+|-------------------|--------------------------------------------------------------------------|
+| `--visual`        | draw the zones and the drones after every turn                           |
+| `--delay SECONDS` | with `--visual`, wait before each turn (0 to 10 s) to watch the replay   |
+| `--no-color`      | never write colour codes (they are also off when stdout is not a tty)    |
+| `--check`         | replay the plan with the referee and report any broken rule on stderr    |
 
 Standard output only ever holds the turn lines of the subject
 (`D1-roof D2-gate ...`); the summary (`5 drones delivered in 6 turns`) and
@@ -261,6 +262,18 @@ D1-fast_path D2-fast_junction D3-slow_path1 D5-start-slow_path1
 
 Only the start, the end and the zones that hold drones are listed, so the
 panel stays short on big maps such as the challenger one.
+
+**Watching it move (`--delay`).** `--visual --delay 0.5` waits half a second
+before each turn. On a terminal the screen is then cleared before every
+frame, so the board stays in place and only the turn lines played so far are
+kept above it; it looks like a small animation:
+
+```sh
+make run MAP=maps/hard/02_capacity_hell.txt ARGS="--visual --delay 0.5"
+```
+
+When the output is piped nothing is cleared, the frames are simply written
+one after the other.
 
 **Why it helps.** The turn lines only say who moved. The board shows what the
 planner had to deal with: which zones are full (red gauges are the
