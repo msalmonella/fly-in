@@ -1,18 +1,11 @@
 """Draw the state of the network at the end of a turn."""
 
-from skyroute.airspace.kinds import ZoneKind
 from skyroute.airspace.network import Airspace
 from skyroute.airspace.zone import Zone
 from skyroute.display.palette import Palette
 from skyroute.flight.route import Hop
 from skyroute.flight.timeline import Snapshot
 
-KIND_TAGS = {
-    ZoneKind.NORMAL: " ",
-    ZoneKind.PRIORITY: "P",
-    ZoneKind.RESTRICTED: "R",
-    ZoneKind.BLOCKED: "X",
-}
 BAR_CELLS = 6
 
 
@@ -80,11 +73,10 @@ class Board:
             zone: The zone.
             drones: Names of the drones inside it.
         """
-        tag = KIND_TAGS[zone.kind]
         name = self.palette.paint(zone.name.ljust(self.width), zone.color,
                                   bold=bool(drones))
         gauge = self._gauge(zone, len(drones))
-        return f"  {tag} {name} {gauge} {' '.join(drones)}".rstrip()
+        return f"  {zone.kind.tag} {name} {gauge} {' '.join(drones)}".rstrip()
 
     def _gauge(self, zone: Zone, count: int) -> str:
         """Fill bar and counter, e.g. ``###--- 3/6``.

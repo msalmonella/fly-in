@@ -58,3 +58,18 @@ class ZoneKind(Enum):
         if self is ZoneKind.RESTRICTED:
             return 2
         return 1
+
+    @property
+    def tag(self) -> str:
+        """One letter shown before the zone on the visual board.
+
+        ``P`` priority, ``R`` restricted, ``X`` blocked and a blank for
+        normal zones, so that the usual case stays quiet.
+        """
+        if self is ZoneKind.PRIORITY:
+            return "P"
+        if self is ZoneKind.RESTRICTED:
+            return "R"
+        if self is ZoneKind.BLOCKED:
+            return "X"
+        return " "

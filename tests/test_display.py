@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from skyroute.airspace.kinds import ZoneKind
 from skyroute.airspace.network import Airspace
 from skyroute.charts.reader import ChartReader
 from skyroute.display.board import Board
@@ -65,6 +66,16 @@ def test_rainbow_paints_each_letter() -> None:
     assert painted.count("\033[38;2;") == 3
     red, green, blue = RAINBOW[0]
     assert painted.startswith(f"\033[38;2;{red};{green};{blue}ma")
+
+
+def test_each_zone_kind_has_its_board_letter() -> None:
+    """P, R and X mark the special kinds; normal zones stay blank."""
+    assert {kind: kind.tag for kind in ZoneKind} == {
+        ZoneKind.NORMAL: " ",
+        ZoneKind.BLOCKED: "X",
+        ZoneKind.RESTRICTED: "R",
+        ZoneKind.PRIORITY: "P",
+    }
 
 
 def test_board_lists_busy_and_terminal_zones(yard: Airspace) -> None:
