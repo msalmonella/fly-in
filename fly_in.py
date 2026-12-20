@@ -108,7 +108,9 @@ class FlyIn:
             print(line)
             if options.visual:
                 print("\n".join(board.render(timeline.at(turn), fleet)))
-        print(f"{fleet} drones delivered in {log.turns} turns",
+        drones = "drone" if fleet == 1 else "drones"
+        turns = "turn" if log.turns == 1 else "turns"
+        print(f"{fleet} {drones} delivered in {log.turns} {turns}",
               file=sys.stderr)
         if options.check:
             faults = Referee(space).review(routes)

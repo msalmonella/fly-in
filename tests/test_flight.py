@@ -180,6 +180,18 @@ def test_cli_reports_unsolvable_map(capsys: pytest.CaptureFixture[str]
     assert "no route from pad to dock" in capsys.readouterr().err
 
 
+def test_cli_summary_counts_in_singular(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """One drone and one turn are not written in the plural."""
+    chart = tmp_path / "hop.txt"
+    chart.write_text("nb_drones: 1\nstart_hub: a 0 0\nend_hub: b 1 0\n"
+                     "connection: a-b\n")
+    assert fly_in.FlyIn([str(chart)]).run() == 0
+    assert "1 drone delivered in 1 turn\n" in capsys.readouterr().err
+    assert fly_in.FlyIn([str(PUZZLE)]).run() == 0
+    assert "5 drones delivered in 6 turns\n" in capsys.readouterr().err
+
+
 def test_cli_reports_missing_file_or_folder(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """A missing path and a folder get two different messages."""
