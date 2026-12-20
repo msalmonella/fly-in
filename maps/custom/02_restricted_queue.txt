@@ -1,0 +1,12 @@
+# Two drones queue in front of a restricted zone.
+# The link and the zone hold one drone each, and entering the zone takes
+# two turns: D2 may take off on the turn D1 lands, because the link is
+# only used on the first turn of the flight. Best possible: 4 turns.
+nb_drones: 2
+
+start_hub: base 0 0 [color=green]
+hub: tunnel 1 0 [zone=restricted color=orange]
+end_hub: exit 2 0 [color=red]
+
+connection: base-tunnel [max_link_capacity=1]
+connection: tunnel-exit

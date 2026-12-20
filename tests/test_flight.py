@@ -71,6 +71,17 @@ def test_puzzle_turn_lines() -> None:
     assert TurnLog(routes).lines() == PUZZLE_LINES
 
 
+def test_restricted_queue_turn_lines() -> None:
+    """D2 takes off on the turn D1 lands in the restricted zone."""
+    _, routes = planned(MAPS / "custom" / "02_restricted_queue.txt")
+    assert TurnLog(routes).lines() == [
+        "D1-base-tunnel",
+        "D1-tunnel D2-base-tunnel",
+        "D1-exit D2-tunnel",
+        "D2-exit",
+    ]
+
+
 def test_idle_drones_are_left_out() -> None:
     """A drone that does not move in a turn is left out of its line."""
     hop = Hop(2, Link("s", "a"), "a")
