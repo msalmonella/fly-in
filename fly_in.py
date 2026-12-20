@@ -1,6 +1,7 @@
 """Entry point of Fly-in: route a drone fleet described by a map file."""
 
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
@@ -166,7 +167,15 @@ class FlyIn:
 
 if __name__ == "__main__":
     try:
-        sys.exit(FlyIn(sys.argv[1:]).run())
+        status = FlyIn(sys.argv[1:]).run()
+        # Flush here, inside the try: a pipe closed early fails on it.
+        sys.stdout.flush()
     except KeyboardInterrupt:
         print("\nfly_in: interrupted", file=sys.stderr)
         sys.exit(130)
+    except BrokenPipeError:
+        # The reader went away (e.g. `| head`): stop quietly, and point
+        # stdout at /dev/null so the final flush cannot fail again.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        sys.exit(1)
+    sys.exit(status)
